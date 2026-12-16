@@ -814,11 +814,11 @@ function generatePdfReport(options) {
 
   // Calculate Total Exact Pages in Document
   // Page 1: Regular Units Executive Summary
-  // Page 2 (optional): Other Audits Executive Summary
   // Next: Section 2 (Regular Units Active/Completed)
   // Next: Section 3 (Regular Units Unstarted)
+  // Next (optional): Other Audits Executive Summary (right before the 13-project table)
   // Last (optional): Other Audits 13-Project Detail Table(s)
-  const totalExactPages = 1 + (hasAnyProjects ? 1 : 0) + section2PageBlocks.length + section3PageBlocks.length + otherAuditDetailBlocks.length;
+  const totalExactPages = 1 + section2PageBlocks.length + section3PageBlocks.length + (hasAnyProjects ? 1 : 0) + otherAuditDetailBlocks.length;
   let pageCounter = 1;
 
   // Build Full HTML Document with clean page-break-before structure
@@ -870,35 +870,6 @@ function generatePdfReport(options) {
     </div>
   `;
 
-  // Page 2 (immediately after Page 1): Executive Summary — Other Audits / Projects ("งานตรวจสอบอื่น")
-  if (hasAnyProjects && projectTable) {
-    pagesHTML += `
-      <div style="padding: ${pageWrapperPadding}; page-break-before: always; break-before: page; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-family: 'Tahoma', 'Sarabun', sans-serif;">
-        ${renderTopHeaderBlock(projectYearText)}
-
-        <!-- Project Summary Title -->
-        <div style="margin-bottom: ${orientation === 'landscape' ? '8px' : '12px'};">
-          <div style="font-size: ${sectionTitleFontSize}; font-weight: bold; color: #5e327a; margin: 0 0 4px 0; padding-bottom: 3px; border-bottom: 2px solid #B889CF; line-height: 1.35; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
-            ส่วนที่ 1 (ต่อ): หน้าสรุปภาพรวม (Executive Summary) — งานตรวจสอบอื่น
-          </div>
-          <p style="font-size: 10.5pt; color: #334155; font-weight: bold; margin: 0; line-height: 1.4; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
-            ${escapeHtmlForPdf(resolvedProjectSubtitle)}
-          </p>
-        </div>
-
-        <!-- Executive Summary Table (Projects / Other Audits - 7 rows identical to Page 1) -->
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: ${orientation === 'landscape' ? '9.5pt' : '10pt'}; margin-bottom: 12px; table-layout: fixed; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
-          <thead>${projectTable.headerHTML}</thead>
-          <tbody>${projectTable.bodyHTML}</tbody>
-        </table>
-
-        <div style="margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 4px; text-align: right; font-size: 8.5pt; color: #64748b; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
-          หน้า ${pageCounter++}/${totalExactPages} (หน้าสรุปภาพรวม - งานตรวจสอบอื่น)
-        </div>
-      </div>
-    `;
-  }
-
   // Section 2 Pages (Regular Units Active & Completed)
   section2PageBlocks.forEach((blockHTML, bIdx) => {
     pagesHTML += `
@@ -932,6 +903,36 @@ function generatePdfReport(options) {
       </div>
     `;
   });
+
+  // Executive Summary Page — Other Audits / Projects ("งานตรวจสอบอื่น")
+  // Placed right after all Regular Units pages and right before the 13-project checklist table
+  if (hasAnyProjects && projectTable) {
+    pagesHTML += `
+      <div style="padding: ${pageWrapperPadding}; page-break-before: always; break-before: page; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-family: 'Tahoma', 'Sarabun', sans-serif;">
+        ${renderTopHeaderBlock(projectYearText)}
+
+        <!-- Project Summary Title -->
+        <div style="margin-bottom: ${orientation === 'landscape' ? '8px' : '12px'};">
+          <div style="font-size: ${sectionTitleFontSize}; font-weight: bold; color: #5e327a; margin: 0 0 4px 0; padding-bottom: 3px; border-bottom: 2px solid #B889CF; line-height: 1.35; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
+            ส่วนที่ 1: หน้าสรุปภาพรวม (Executive Summary) — งานตรวจสอบอื่น
+          </div>
+          <p style="font-size: 10.5pt; color: #334155; font-weight: bold; margin: 0; line-height: 1.4; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
+            ${escapeHtmlForPdf(resolvedProjectSubtitle)}
+          </p>
+        </div>
+
+        <!-- Executive Summary Table (Projects / Other Audits - 7 rows identical to Page 1) -->
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: ${orientation === 'landscape' ? '9.5pt' : '10pt'}; margin-bottom: 12px; table-layout: fixed; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
+          <thead>${projectTable.headerHTML}</thead>
+          <tbody>${projectTable.bodyHTML}</tbody>
+        </table>
+
+        <div style="margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 4px; text-align: right; font-size: 8.5pt; color: #64748b; font-family: 'Tahoma', 'Sarabun', sans-serif !important;">
+          หน้า ${pageCounter++}/${totalExactPages} (หน้าสรุปภาพรวม - งานตรวจสอบอื่น)
+        </div>
+      </div>
+    `;
+  }
 
   // Final Page(s): "งานตรวจสอบอื่น" 13-Project Detail Checklist Table
   otherAuditDetailBlocks.forEach((blockObj, oIdx) => {
@@ -1059,27 +1060,40 @@ function renderOtherAuditsTableHTML(yr, projectRows, orientation = 'landscape') 
   return `
     <div style="margin-bottom: 8px; border: 2px solid #B889CF; border-radius: 8px; overflow: hidden; page-break-inside: avoid; break-inside: avoid;">
       <table style="width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; font-family: 'Sarabun', sans-serif;">
+        <colgroup>
+          <col style="width: 39%;">
+          <col style="width: 11%;">
+          <col style="width: 11%;">
+          <col style="width: 11%;">
+          <col style="width: 28%;">
+        </colgroup>
         <thead>
-          <tr style="background-color: #B889CF; color: #ffffff;">
-            <th rowspan="2" style="width: 39%; padding: 8px 10px; border: 1px solid #a372bb; background-color: #B889CF !important; color: #ffffff !important; font-size: 10pt; font-weight: 800; text-align: left; vertical-align: middle;">
-              งานตรวจสอบอื่น (จำนวน ${projectRows.length} โครงการ)
+          <tr>
+            <th style="width: 39%; padding: 8px 12px; border: 1px solid #a372bb; background-color: #B889CF !important; color: #ffffff !important; font-size: 10.5pt; font-weight: 800; text-align: left; vertical-align: middle;">
+              <div style="text-align: left; color: #ffffff; line-height: 1.3;">งานตรวจสอบอื่น (จำนวน ${projectRows.length} โครงการ)</div>
             </th>
-            <th colspan="3" style="width: 33%; padding: 6px 6px; border: 1px solid #a372bb; background-color: #B889CF !important; color: #ffffff !important; font-size: 10pt; font-weight: 800; text-align: center !important; vertical-align: middle;">
-              ผลการดำเนินงาน
+            <th colspan="3" style="width: 33%; padding: 0 !important; border: 1px solid #a372bb; background-color: #B889CF !important; color: #ffffff !important; vertical-align: top;">
+              <div style="padding: 6px 6px; border-bottom: 1px solid #965fb3; background-color: #B889CF; color: #ffffff; font-size: 10.5pt; font-weight: 800; text-align: center; line-height: 1.3;">
+                ผลการดำเนินงาน
+              </div>
+              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; padding: 0;">
+                <tbody>
+                  <tr>
+                    <td style="width: 33.33%; padding: 5px 4px; border-right: 1px solid #965fb3; background-color: #a975c4; color: #ffffff; font-size: 8.5pt; font-weight: 700; text-align: center !important; vertical-align: middle; line-height: 1.25;">
+                      ตรวจสอบ<br>แล้วเสร็จ
+                    </td>
+                    <td style="width: 33.33%; padding: 5px 4px; border-right: 1px solid #965fb3; background-color: #a975c4; color: #ffffff; font-size: 8.5pt; font-weight: 700; text-align: center !important; vertical-align: middle; line-height: 1.25;">
+                      อยู่ระหว่าง<br>การตรวจสอบ
+                    </td>
+                    <td style="width: 33.34%; padding: 5px 4px; background-color: #a975c4; color: #ffffff; font-size: 8.5pt; font-weight: 700; text-align: center !important; vertical-align: middle; line-height: 1.25;">
+                      ยังไม่ได้<br>ตรวจสอบ
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </th>
-            <th rowspan="2" style="width: 28%; padding: 8px 10px; border: 1px solid #a372bb; background-color: #B889CF !important; color: #ffffff !important; font-size: 10pt; font-weight: 800; text-align: center !important; vertical-align: middle;">
-              หมายเหตุ
-            </th>
-          </tr>
-          <tr style="background-color: #a975c4; color: #ffffff;">
-            <th style="width: 11%; padding: 5px 4px; border: 1px solid #965fb3; background-color: #a975c4 !important; color: #ffffff !important; font-size: 8.5pt; font-weight: 700; text-align: center !important; vertical-align: middle; line-height: 1.25;">
-              ตรวจสอบ<br>แล้วเสร็จ
-            </th>
-            <th style="width: 11%; padding: 5px 4px; border: 1px solid #965fb3; background-color: #a975c4 !important; color: #ffffff !important; font-size: 8.5pt; font-weight: 700; text-align: center !important; vertical-align: middle; line-height: 1.25;">
-              อยู่ระหว่าง<br>การตรวจสอบ
-            </th>
-            <th style="width: 11%; padding: 5px 4px; border: 1px solid #965fb3; background-color: #a975c4 !important; color: #ffffff !important; font-size: 8.5pt; font-weight: 700; text-align: center !important; vertical-align: middle; line-height: 1.25;">
-              ยังไม่ได้<br>ตรวจสอบ
+            <th style="width: 28%; padding: 8px 10px; border: 1px solid #a372bb; background-color: #B889CF !important; color: #ffffff !important; font-size: 10.5pt; font-weight: 800; text-align: center !important; vertical-align: middle;">
+              <div style="text-align: center; color: #ffffff; line-height: 1.3;">หมายเหตุ</div>
             </th>
           </tr>
         </thead>
