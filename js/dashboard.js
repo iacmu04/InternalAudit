@@ -170,7 +170,12 @@ function processDashboardData(rawAuditList, holidaysList, nonAuditDaysList, dela
       for (let item of STATUS_PRIORITY_ORDER) {
         const val = getRowDateVal(row, item.sub, item.colIdx);
         if (val && val !== "-" && String(val).trim() !== "") {
-          // Special condition: Col H (วันที่สิ้นสุดการตรวจสอบ) only counts as "ระหว่างร่างรายงาน" if today >= effective end date
+          // Every date column must be today or already passed (today >= date); future dates entered in advance are skipped
+          if (typeof isDateEffective === "function" && !isDateEffective(val)) {
+            continue;
+          }
+
+          // Special condition: Col H (วันที่สิ้นสุดการตรวจสอบ) also respects approved extension end dates
           if (item.sub === "วันที่สิ้นสุดการตรวจสอบ") {
             const pDateH = parseDate(val);
             const approvedDelayEnd = deptExtensionEndDateMap[normalizeDeptString(deptName)];

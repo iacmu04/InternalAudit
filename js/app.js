@@ -122,6 +122,9 @@ const app = createApp({
     const pdfExportForm = reactive({
       ctsMeetingNumber: "",
       executiveSummarySubtitle: "",
+      projectSummarySubtitle: "",
+      projectRemarks: {},
+      pdfProjectList: [],
       includeStatusDetails: true,
       orientation: "landscape"
     });
@@ -480,6 +483,9 @@ const app = createApp({
         for (let item of STATUS_PRIORITY_ORDER) {
           const v = getRowDateVal(r, item.sub, item.colIdx);
           if (v && v !== "-" && String(v).trim() !== "") {
+            if (typeof isDateEffective === "function" && !isDateEffective(v)) {
+              continue;
+            }
             hasAnyDate = true;
             break;
           }
@@ -1301,36 +1307,106 @@ const app = createApp({
       pdfExportForm.ctsMeetingNumber = (selectedCtsCycle.value && selectedCtsCycle.value !== "ALL") ? selectedCtsCycle.value : "";
       pdfExportForm.includeStatusDetails = true;
 
-      const activeYr = (selectedFiscalYears.value && selectedFiscalYears.value[0] && selectedFiscalYears.value[0] !== "ALL") 
-        ? selectedFiscalYears.value[0] 
-        : (selectedFiscalYear.value && selectedFiscalYear.value !== "ALL" ? selectedFiscalYear.value : "2570");
+      const schemaYears = (parsedMasterListsSchema.value && parsedMasterListsSchema.value.years && parsedMasterListsSchema.value.years.length > 0)
+        ? [...parsedMasterListsSchema.value.years].sort((a, b) => a.localeCompare(b))
+        : ["2569", "2570"];
+      const activeYearsList = (selectedFiscalYears.value && !selectedFiscalYears.value.includes("ALL") && selectedFiscalYears.value.length > 0)
+        ? [...selectedFiscalYears.value].sort((a, b) => a.localeCompare(b))
+        : schemaYears;
+      const activeYr = activeYearsList[0] || "2570";
+      const isMulti = activeYearsList.length > 1;
 
-      let countRegular = 42;
-      let countSpecial = 13;
+      let countRegular = 0;
+      let countSpecial = 0;
+      const projectItems = [];
+      const projectYearsWithItems = [];
+      const todayRef = new Date();
+      todayRef.setHours(0, 0, 0, 0);
+
+      const getRawRowForDept = (deptName, yr) => {
+        if (!Array.isArray(rawAuditList.value)) return null;
+        return rawAuditList.value.find(r => {
+          const rYr = String(r["ปีงบประมาณ"] || r["ปี"] || r._col1 || "").trim();
+          const rDept = String(r["ส่วนงาน"] || r._col0 || "").trim();
+          return rYr === String(yr) && (typeof isSameDepartment === "function" ? isSameDepartment(rDept, deptName) : rDept.toLowerCase() === String(deptName).trim().toLowerCase());
+        }) || null;
+      };
+
+      const checkProjectSimpleStatus = (rawRow) => {
+        if (!rawRow) return { key: "unstarted", label: "ยังไม่ได้ตรวจสอบ" };
+        const dateG = getRowDateVal(rawRow, "วันที่เริ่มตรวจสอบ", 6);
+        const dateL = getRowDateVal(rawRow, "วันที่เสนออธิการบดี_รายงาน", 11);
+        const dateN = getRowDateVal(rawRow, "วันที่แจ้งหน่วยรับตรวจ_รายงาน", 13);
+        const dateO = getRowDateVal(rawRow, "วันที่เสนอ_คตส", 14);
+        const dateR = getRowDateVal(rawRow, "วันที่หน่วยรับตรวจชี้แจง", 17);
+        const dateS = getRowDateVal(rawRow, "วันที่เสนออธิการบดี_ชี้แจง", 18);
+        const dateT = getRowDateVal(rawRow, "วันที่แจ้งหน่วยรับตรวจ_เสร็จสมบูรณ์", 19);
+        const hasNoRec = [dateR, dateS, dateT].some(v => v && String(v).includes("ไม่มีข้อเสนอแนะ"));
+
+        if (hasNoRec || isDateEffective(dateL, todayRef) || isDateEffective(dateN, todayRef) || isDateEffective(dateO, todayRef) || isDateEffective(dateR, todayRef) || isDateEffective(dateS, todayRef) || isDateEffective(dateT, todayRef)) {
+          return { key: "completed", label: "ตรวจสอบแล้วเสร็จ" };
+        }
+        if (isDateEffective(dateG, todayRef)) {
+          return { key: "in_progress", label: "อยู่ระหว่างการตรวจสอบ" };
+        }
+        return { key: "unstarted", label: "ยังไม่ได้ตรวจสอบ" };
+      };
 
       try {
-        const depts = (parsedMasterListsSchema.value && parsedMasterListsSchema.value.departmentsByYear && parsedMasterListsSchema.value.departmentsByYear[activeYr]) || [];
-        if (depts.length > 0) {
-          let reg = 0;
-          let spec = 0;
+        activeYearsList.forEach(yr => {
+          const depts = (parsedMasterListsSchema.value && parsedMasterListsSchema.value.departmentsByYear && parsedMasterListsSchema.value.departmentsByYear[yr]) || [];
+          let yrProjects = 0;
           depts.forEach(d => {
-            const cleanTeam = String(d.team || "").replace(/^ทีม\s*/, "").trim();
-            if (["1", "2", "3"].includes(cleanTeam)) {
-              reg++;
+            if (d.isProject) {
+              countSpecial++;
+              yrProjects++;
+              const rawRow = getRawRowForDept(d.name, yr);
+              const st = checkProjectSimpleStatus(rawRow);
+              projectItems.push({
+                key: `${yr}__${d.name}`,
+                name: d.name,
+                year: yr,
+                team: d.team,
+                statusKey: st.key,
+                statusLabel: st.label
+              });
             } else {
-              spec++;
+              countRegular++;
             }
           });
-          if (reg > 0 || spec > 0) {
-            countRegular = reg;
-            countSpecial = spec;
-          }
-        }
+          if (yrProjects > 0) projectYearsWithItems.push(yr);
+        });
       } catch (e) {
         console.warn("Could not calculate dynamic unit counts", e);
       }
 
-      pdfExportForm.executiveSummarySubtitle = `หน่วยรับตรวจตามแผนประจำปี ${activeYr} จำนวน ${countRegular} ส่วนงาน งานตรวจสอบอื่น/โครงการพิเศษ จำนวน ${countSpecial} รายการ`;
+      if (countRegular === 0 && countSpecial === 0) {
+        countRegular = 42;
+        countSpecial = 13;
+      }
+
+      pdfExportForm.executiveSummarySubtitle = isMulti
+        ? `หน่วยรับตรวจตามแผนประจำปี ${activeYearsList.join(' - ')} จำนวนรวม ${countRegular} ส่วนงาน`
+        : `หน่วยรับตรวจตามแผนประจำปี ${activeYr} จำนวน ${countRegular} ส่วนงาน`;
+
+      const projYrText = projectYearsWithItems.length > 0 ? projectYearsWithItems.join(' - ') : activeYr;
+      pdfExportForm.projectSummarySubtitle = `งานตรวจสอบอื่น ประจำปีงบประมาณ พ.ศ. ${projYrText} จำนวน ${countSpecial} โครงการ`;
+
+      // Load saved project remarks from localStorage and initialize keys
+      let savedRemarks = {};
+      try {
+        const stored = localStorage.getItem(`PDF_PROJECT_REMARKS_${projYrText}`);
+        if (stored) savedRemarks = JSON.parse(stored) || {};
+      } catch (e) {}
+
+      const nextRemarks = {};
+      projectItems.forEach(p => {
+        nextRemarks[p.name] = savedRemarks[p.name] !== undefined
+          ? savedRemarks[p.name]
+          : (pdfExportForm.projectRemarks && pdfExportForm.projectRemarks[p.name] ? pdfExportForm.projectRemarks[p.name] : "");
+      });
+      pdfExportForm.projectRemarks = nextRemarks;
+      pdfExportForm.pdfProjectList = projectItems;
 
       showPdfModal.value = true;
       nextTick(() => {
@@ -1338,7 +1414,22 @@ const app = createApp({
       });
     };
 
+    const clearPdfProjectRemarks = () => {
+      if (!pdfExportForm.projectRemarks) return;
+      Object.keys(pdfExportForm.projectRemarks).forEach(k => {
+        pdfExportForm.projectRemarks[k] = "";
+      });
+    };
+
     const confirmGeneratePdf = () => {
+      // Persist remarks in localStorage so user doesn't lose them across re-exports
+      try {
+        const projYears = [...new Set((pdfExportForm.pdfProjectList || []).map(p => p.year))];
+        if (projYears.length > 0) {
+          localStorage.setItem(`PDF_PROJECT_REMARKS_${projYears.join(' - ')}`, JSON.stringify(pdfExportForm.projectRemarks || {}));
+        }
+      } catch (e) {}
+
       showPdfModal.value = false;
       generatePdfReport({
         masterLists: masterLists.value,
@@ -1353,6 +1444,8 @@ const app = createApp({
         selectedPhase: selectedPhase.value,
         ctsMeetingNumber: pdfExportForm.ctsMeetingNumber.trim(),
         executiveSummarySubtitle: (pdfExportForm.executiveSummarySubtitle || "").trim(),
+        projectSummarySubtitle: (pdfExportForm.projectSummarySubtitle || "").trim(),
+        projectRemarks: { ...(pdfExportForm.projectRemarks || {}) },
         includeStatusDetails: pdfExportForm.includeStatusDetails,
         orientation: pdfExportForm.orientation || "landscape",
         totalPlannedUnitsCount: totalPlannedUnitsCount.value,
@@ -1699,6 +1792,7 @@ const app = createApp({
       showPdfModal,
       pdfExportForm,
       confirmGeneratePdf,
+      clearPdfProjectRemarks,
       apiUrlInput,
       isApiConnected,
       openConfigModal,

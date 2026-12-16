@@ -76,6 +76,29 @@ function parseDate(dateStr) {
 }
 
 /**
+ * Check whether a recorded date value is effective as of today (today >= date).
+ * Future dates entered in advance are NOT counted as effective yet.
+ * Special text "ไม่มีข้อเสนอแนะ" is always considered effective.
+ */
+function isDateEffective(val, referenceToday = null) {
+  if (val === undefined || val === null) return false;
+  const str = String(val).trim();
+  if (!str || str === "-") return false;
+  if (str.includes("ไม่มีข้อเสนอแนะ")) return true;
+
+  const parsed = parseDate(str);
+  if (!parsed || isNaN(parsed.getTime())) return false;
+
+  const ref = referenceToday ? new Date(referenceToday) : new Date();
+  ref.setHours(0, 0, 0, 0);
+
+  const d = new Date(parsed);
+  d.setHours(0, 0, 0, 0);
+
+  return ref >= d;
+}
+
+/**
  * Format a Date object to Thai display string e.g. "31/10/2569" (วัน/เดือน/ปี พ.ศ.)
  */
 function formatDateDMY(dateStr) {
@@ -498,7 +521,7 @@ function parseMasterListsSchema(rawRows) {
     let yearStr = pair.year;
     let count = 0;
 
-    rawRows.forEach(row => {
+    rawRows.forEach((row, rowArrIdx) => {
       // Get dept name: try _col{N}, col_{N}, then year as key name (e.g., "2569", "2570")
       const rawVal = getVal(row, pair.deptIdx, pair.year);
       const deptName = String(rawVal).trim();
@@ -513,6 +536,15 @@ function parseMasterListsSchema(rawRows) {
         // Get team: try _col{N}, col_{N}
         const rawTeam = getVal(row, pair.teamIdx);
         const teamName = String(rawTeam || "1").replace(/^ทีม\s*/, "").trim() || "1";
+        const sheetRowNum = Number(row._rowIndex) || (rowArrIdx + 2);
+
+        // Identify "งานตรวจสอบอื่น / โครงการ":
+        // For year 2570 (Col F): rows 44-56 in Master_Lists (13 items) or non-standard teams (e.g. 1+3)
+        // For other years: non-standard teams (not 1, 2, 3)
+        let isProject = !["1", "2", "3"].includes(teamName);
+        if (yearStr === "2570" && sheetRowNum >= 44 && sheetRowNum <= 56) {
+          isProject = true;
+        }
 
         if (!departmentsByYear[yearStr]) {
           departmentsByYear[yearStr] = [];
@@ -521,7 +553,9 @@ function parseMasterListsSchema(rawRows) {
           departmentsByYear[yearStr].push({
             name: deptName,
             team: teamName,
-            year: yearStr
+            year: yearStr,
+            rowIndex: sheetRowNum,
+            isProject: isProject
           });
           count++;
         }
