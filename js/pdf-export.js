@@ -1184,16 +1184,31 @@ function formatDeptNameForPdf(name) {
     "ศูนย์บริการพยาบาล คณะพยาบาลศาสตร์": "ศูนย์บริการพยาบาล<br>คณะพยาบาลศาสตร์",
     "หอพักพยาบาล คณะพยาบาลศาสตร์": "หอพักพยาบาล<br>คณะพยาบาลศาสตร์",
     "วิทยาลัยการศึกษาตลอดชีวิต": "วิทยาลัยการศึกษาตลอดชีวิต",
-    "สำนักบริการเทคโนโลยีสารสนเทศ": "สำนักบริการ<br>เทคโนโลยีสารสนเทศ"
+    "สำนักบริการเทคโนโลยีสารสนเทศ": "สำนักบริการ<br>เทคโนโลยีสารสนเทศ",
+    "สำนักส่งเสริมศิลปวัฒนธรรมและล้านนาสร้างสรรค์": "สำนักส่งเสริมศิลปวัฒนธรรม<br>และล้านนาสร้างสรรค์",
+    "คณะรัฐศาสตร์และรัฐประศาสนศาสตร์": "คณะรัฐศาสตร์<br>และรัฐประศาสนศาสตร์",
+    "วิทยาลัยพหุวิทยาการและสหวิทยาการ": "วิทยาลัยพหุวิทยาการ<br>และสหวิทยาการ",
+    "สถาบันวิจัยและพัฒนาพลังงานนครพิงค์": "สถาบันวิจัยและพัฒนา<br>พลังงานนครพิงค์",
+    "ศูนย์นวัตกรรมและการจัดการเทคโนโลยีดิจิทัล": "ศูนย์นวัตกรรมและการจัดการ<br>เทคโนโลยีดิจิทัล",
+    "ศูนย์ความเป็นเลิศด้านเวชศาสตร์แมว คณะสัตวแพทยศาสตร์": "ศูนย์ความเป็นเลิศด้านเวชศาสตร์แมว<br>คณะสัตวแพทยศาสตร์",
+    "ศูนย์ความเป็นเลิศทางการแพทย์ คณะแพทยศาสตร์": "ศูนย์ความเป็นเลิศทางการแพทย์<br>คณะแพทยศาสตร์",
+    "ศูนย์วิจัยทางคลินิค คณะแพทยศาสตร์": "ศูนย์วิจัยทางคลินิค<br>คณะแพทยศาสตร์",
+    "ศูนย์ส่งเสริมพฤฒพลังผู้สูงอายุ": "ศูนย์ส่งเสริมพฤฒพลัง<br>ผู้สูงอายุ"
   };
 
   if (knownMappings[str]) {
     return knownMappings[str];
   }
 
+  // Normalize newlines/spaces first
+  str = str.replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (knownMappings[str]) {
+    return knownMappings[str];
+  }
+
   // General regex for other possible names (ensuring มหาวิทยาลัย is never split)
   str = str.replace(/([^ มหา])(คณะ|วิทยาลัย|สำนัก|สถาบัน|ศูนย์|โรงเรียน|กอง|หอพัก|สถานี|อุทยาน)/g, '$1 $2');
-  str = str.replace(/([^ ])(และถ่ายทอด|และบริการ|และการจัดการ|และจัดการ|และเทคโนโลยี|และบำรุง|และพัฒนา|เพื่อความยั่งยืน|คลินิก)/g, '$1 $2');
+  str = str.replace(/([^ ])(และถ่ายทอด|และบริการ|และการจัดการ|และจัดการ|และเทคโนโลยี|และบำรุง|และพัฒนา|และล้านนา|และรัฐประศาสนศาสตร์|และสหวิทยาการ|เพื่อความยั่งยืน|คลินิก)/g, '$1 $2');
   str = str.replace(/\s+/g, ' ').trim();
   return str;
 }
@@ -1259,20 +1274,24 @@ function renderCategoryListHTML(items, includeStatusDetails = true, orientation 
       const item = items[idx];
       if (item) {
         cellsHTML += `
-          <td style="width: ${colWidthPct}; vertical-align: top; padding: ${cellPadding}; border-bottom: 1px dashed rgba(0, 0, 0, 0.08); box-sizing: border-box; font-family: 'Sarabun', sans-serif;">
-            <div style="display: table; width: 100%;">
-              <div style="display: table-cell; width: ${numCellWidth}; vertical-align: top; color: #64748b; font-weight: 800; font-size: ${numFontSize}; line-height: ${textLineHeight};">
-                ${idx + 1}.
-              </div>
-              <div style="display: table-cell; vertical-align: top; font-size: ${textFontSize}; line-height: ${textLineHeight}; color: #0f172a; word-break: normal; overflow-wrap: normal;">
-                <strong style="font-weight: 700; color: #0f172a;">${formatDeptNameForPdf(item.name)}</strong>
-                ${(includeStatusDetails && item.detail) ? `
-                  <div style="color: #475569; font-size: 7.5pt; font-weight: 500; line-height: 1.25; margin-top: 1px;">
-                    (${escapeHtmlForPdf(item.detail)})
-                  </div>
-                ` : ''}
-              </div>
-            </div>
+          <td style="width: ${colWidthPct}; vertical-align: top; padding: ${cellPadding}; border-bottom: 1px dashed rgba(0, 0, 0, 0.08); box-sizing: border-box; font-family: 'Sarabun', sans-serif; overflow: hidden;">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; padding: 0;">
+              <tbody>
+                <tr>
+                  <td style="width: ${numCellWidth}; vertical-align: top; color: #64748b; font-weight: 800; font-size: ${numFontSize}; line-height: ${textLineHeight}; padding: 0;">
+                    ${idx + 1}.
+                  </td>
+                  <td style="vertical-align: top; font-size: ${textFontSize}; line-height: ${textLineHeight}; color: #0f172a; word-break: break-word; overflow-wrap: anywhere; padding: 0;">
+                    <strong style="font-weight: 700; color: #0f172a;">${formatDeptNameForPdf(item.name)}</strong>
+                    ${(includeStatusDetails && item.detail) ? `
+                      <div style="color: #475569; font-size: 7.5pt; font-weight: 500; line-height: 1.25; margin-top: 1px;">
+                        (${escapeHtmlForPdf(item.detail)})
+                      </div>
+                    ` : ''}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </td>
         `;
       } else {
@@ -1319,15 +1338,19 @@ function renderTeamsListHTML(teamsMap, orientation = 'landscape') {
         const u = list[idx];
         if (u) {
           cellsHTML += `
-            <td style="width: ${colWidthPct}; vertical-align: top; padding: ${cellPadding}; border-bottom: 1px dashed rgba(0, 0, 0, 0.08); box-sizing: border-box; font-family: 'Sarabun', sans-serif;">
-              <div style="display: table; width: 100%;">
-                <div style="display: table-cell; width: ${numCellWidth}; vertical-align: top; color: #64748b; font-weight: 800; font-size: ${numFontSize}; line-height: 1.35;">
-                  ${idx + 1}.
-                </div>
-                <div style="display: table-cell; vertical-align: top; font-size: ${textFontSize}; line-height: 1.35; color: #0f172a; word-break: break-word;">
-                  <strong style="font-weight: 700; color: #0f172a;">${formatDeptNameForPdf(u.name)}</strong>
-                </div>
-              </div>
+            <td style="width: ${colWidthPct}; vertical-align: top; padding: ${cellPadding}; border-bottom: 1px dashed rgba(0, 0, 0, 0.08); box-sizing: border-box; font-family: 'Sarabun', sans-serif; overflow: hidden;">
+              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; padding: 0;">
+                <tbody>
+                  <tr>
+                    <td style="width: ${numCellWidth}; vertical-align: top; color: #64748b; font-weight: 800; font-size: ${numFontSize}; line-height: 1.35; padding: 0;">
+                      ${idx + 1}.
+                    </td>
+                    <td style="vertical-align: top; font-size: ${textFontSize}; line-height: 1.35; color: #0f172a; word-break: break-word; overflow-wrap: anywhere; padding: 0;">
+                      <strong style="font-weight: 700; color: #0f172a;">${formatDeptNameForPdf(u.name)}</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </td>
           `;
         } else {
