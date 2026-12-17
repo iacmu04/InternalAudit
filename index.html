@@ -1659,18 +1659,32 @@
                     </div>
                 </div>
 
-                <!-- 2. Option to include or exclude status details & Orientation -->
+                <!-- 2. Option to include or exclude status details, merge statuses & Orientation -->
                 <div class="grid grid-cols-1 gap-3" :class="pdfExportForm.pdfProjectList && pdfExportForm.pdfProjectList.length > 0 ? 'md:grid-cols-2' : ''">
-                    <div class="p-3 bg-purple-50/70 border border-purple-200/80 rounded-2xl flex items-center">
-                        <label class="flex items-start gap-3 cursor-pointer">
-                            <input type="checkbox" v-model="pdfExportForm.includeStatusDetails" class="mt-0.5 w-4 h-4 text-purple-600 rounded-md border-slate-300 focus:ring-purple-500">
-                            <div>
-                                <span class="text-xs font-black text-purple-950 block">แสดงรายละเอียดสถานะด้านหลังชื่อส่วนงาน</span>
-                                <span class="text-[11px] text-slate-500 block mt-0.5">
-                                    (หากไม่เลือกจะแสดงเฉพาะชื่อส่วนงานอย่างเดียว)
-                                </span>
-                            </div>
-                        </label>
+                    <div class="space-y-2.5">
+                        <div class="p-3 bg-purple-50/70 border border-purple-200/80 rounded-2xl flex items-center">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" v-model="pdfExportForm.includeStatusDetails" class="mt-0.5 w-4 h-4 text-purple-600 rounded-md border-slate-300 focus:ring-purple-500">
+                                <div>
+                                    <span class="text-xs font-black text-purple-950 block">แสดงรายละเอียดสถานะด้านหลังชื่อส่วนงาน</span>
+                                    <span class="text-[11px] text-slate-500 block mt-0.5">
+                                        (หากไม่เลือกจะแสดงเฉพาะชื่อส่วนงานอย่างเดียว)
+                                    </span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl flex items-center">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" v-model="pdfExportForm.mergeReportedStatus" class="mt-0.5 w-4 h-4 text-emerald-600 rounded-md border-slate-300 focus:ring-emerald-500">
+                                <div>
+                                    <span class="text-xs font-black text-emerald-950 block">รวมสถานะข้อ 2 และ 3 เป็น "รายงานผลการตรวจสอบแล้ว"</span>
+                                    <span class="text-[11px] text-slate-500 block mt-0.5">
+                                        (แสดงรวมเป็น 6 สถานะ ทั้งหน้าสรุปภาพรวมและส่วนที่ 2 / หากไม่ติ๊กจะแยกเป็น 7 สถานะตามเดิม)
+                                    </span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
                     <div>

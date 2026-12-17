@@ -22,6 +22,7 @@ function generatePdfReport(options) {
   let totalPlannedUnitsCount = 0, completedUnitsCount = 0, overallCompletionRate = 0;
   let fiscalYearOptions = ["2570", "2569"];
   let includeStatusDetails = true;
+  let mergeReportedStatus = false;
   let executiveSummarySubtitle = "";
   let projectSummarySubtitle = "";
   let projectRemarks = {};
@@ -38,6 +39,7 @@ function generatePdfReport(options) {
     completedUnitsCount = options.completedUnitsCount || 0;
     overallCompletionRate = options.overallCompletionRate || 0;
     includeStatusDetails = options.includeStatusDetails !== undefined ? options.includeStatusDetails : true;
+    mergeReportedStatus = !!options.mergeReportedStatus;
     if (options.executiveSummarySubtitle !== undefined && options.executiveSummarySubtitle !== null) {
       executiveSummarySubtitle = String(options.executiveSummarySubtitle).trim();
     }
@@ -262,6 +264,7 @@ function generatePdfReport(options) {
   const buildStatsForItems = (yr, plannedList, isProjectGroup = false) => {
     const completed = [];
     const reportedPresident = [];
+    const reportedMerged = [];
     const closingSummary = [];
     const draftingReport = [];
     const auditing = [];
@@ -275,9 +278,13 @@ function generatePdfReport(options) {
         : String(entry.team || "1").replace(/^ทีม\s*/, "").trim();
 
       const res = classify7Status(entry.name, effectiveTeam, yr, rawRow);
-      if (res.bucket === "completed") completed.push(res.item);
-      else if (res.bucket === "reportedPresident") reportedPresident.push(res.item);
-      else if (res.bucket === "closingSummary") closingSummary.push(res.item);
+      if (res.bucket === "completed") {
+        completed.push(res.item);
+        reportedMerged.push(res.item);
+      } else if (res.bucket === "reportedPresident") {
+        reportedPresident.push(res.item);
+        reportedMerged.push(res.item);
+      } else if (res.bucket === "closingSummary") closingSummary.push(res.item);
       else if (res.bucket === "draftingReport") draftingReport.push(res.item);
       else if (res.bucket === "auditing") auditing.push(res.item);
       else unstarted.push(res.item);
@@ -301,6 +308,7 @@ function generatePdfReport(options) {
       totalPlanned: totalPlanned,
       completed,
       reportedPresident,
+      reportedMerged,
       closingSummary,
       draftingReport,
       auditing,
@@ -378,7 +386,7 @@ function generatePdfReport(options) {
 
   const todayStr = formatDateDMY(new Date());
 
-  // Reusable 7-row Executive Summary Table builder (used for BOTH Page 1 Regular Units & Page 2 Other Audits)
+  // Reusable Executive Summary Table builder (7 statuses by default, or 6 statuses when mergeReportedStatus is checked)
   const buildExecutiveSummaryTableHTML = (statsMap, yearsList, unitLabel, row1Title) => {
     const isMulti = yearsList.length > 1;
     const safePct = (num, denom) => (denom > 0 ? ((num / denom) * 100).toFixed(1) : "0.0") + "%";
@@ -392,10 +400,35 @@ function generatePdfReport(options) {
     const totalAll = sumField("totalPlanned");
     const totalCompleted = sumField("completed");
     const totalReported = sumField("reportedPresident");
+    const totalReportedMerged = sumField("reportedMerged");
     const totalClosing = sumField("closingSummary");
     const totalDrafting = sumField("draftingReport");
     const totalAuditing = sumField("auditing");
     const totalUnstarted = sumField("unstarted");
+
+    const buildRowSpecs = () => {
+      if (mergeReportedStatus) {
+        return [
+          { bg: "#f6ecfc", border: "#d4b2e6", color: "#5e327a", pctColor: "#6b3e80", label: row1Title, key: "totalPlanned", isTotal: true, totalVal: totalAll },
+          { bg: "#f0fdf4", border: "#cbd5e1", color: "#166534", pctColor: "#166534", label: "2. รายงานผลการตรวจสอบแล้ว", key: "reportedMerged", totalVal: totalReportedMerged },
+          { bg: "#f7fee7", border: "#cbd5e1", color: "#3f6212", pctColor: "#3f6212", label: "3. ระหว่างสรุปปิดตรวจ", key: "closingSummary", totalVal: totalClosing },
+          { bg: "#fefce8", border: "#cbd5e1", color: "#854d0e", pctColor: "#854d0e", label: "4. ระหว่างร่างรายงาน", key: "draftingReport", totalVal: totalDrafting },
+          { bg: "#fff1f2", border: "#cbd5e1", color: "#9f1239", pctColor: "#9f1239", label: "5. ระหว่างเข้าตรวจ", key: "auditing", totalVal: totalAuditing },
+          { bg: "#f8fafc", border: "#cbd5e1", color: "#475569", pctColor: "#475569", label: "6. ยังไม่ได้ดำเนินการ", key: "unstarted", totalVal: totalUnstarted }
+        ];
+      }
+      return [
+        { bg: "#f6ecfc", border: "#d4b2e6", color: "#5e327a", pctColor: "#6b3e80", label: row1Title, key: "totalPlanned", isTotal: true, totalVal: totalAll },
+        { bg: "#f0fdf4", border: "#cbd5e1", color: "#166534", pctColor: "#166534", label: "2. ดำเนินการเสร็จสมบูรณ์ (ชี้แจงผลการดำเนินงานตามข้อเสนอแนะแล้ว)", key: "completed", totalVal: totalCompleted },
+        { bg: "#f0fdf9", border: "#cbd5e1", color: "#065f46", pctColor: "#065f46", label: "3. รายงานผลการตรวจสอบต่ออธิการบดีแล้ว", key: "reportedPresident", totalVal: totalReported },
+        { bg: "#f7fee7", border: "#cbd5e1", color: "#3f6212", pctColor: "#3f6212", label: "4. ระหว่างสรุปปิดตรวจ", key: "closingSummary", totalVal: totalClosing },
+        { bg: "#fefce8", border: "#cbd5e1", color: "#854d0e", pctColor: "#854d0e", label: "5. ระหว่างร่างรายงาน", key: "draftingReport", totalVal: totalDrafting },
+        { bg: "#fff1f2", border: "#cbd5e1", color: "#9f1239", pctColor: "#9f1239", label: "6. ระหว่างเข้าตรวจ", key: "auditing", totalVal: totalAuditing },
+        { bg: "#f8fafc", border: "#cbd5e1", color: "#475569", pctColor: "#475569", label: "7. ยังไม่ได้ดำเนินการ", key: "unstarted", totalVal: totalUnstarted }
+      ];
+    };
+
+    const rowSpecs = buildRowSpecs();
 
     if (isMulti) {
       const headerHTML = `
@@ -410,22 +443,12 @@ function generatePdfReport(options) {
         </tr>
       `;
 
-      const rowSpecs = [
-        { bg: "#f6ecfc", border: "#d4b2e6", color: "#5e327a", pctColor: "#6b3e80", label: row1Title, key: "totalPlanned", isTotal: true, totalVal: totalAll },
-        { bg: "#f0fdf4", border: "#cbd5e1", color: "#166534", pctColor: "#166534", label: "2. ดำเนินการเสร็จสมบูรณ์ (ชี้แจงผลการดำเนินงานตามข้อเสนอแนะแล้ว)", key: "completed", totalVal: totalCompleted },
-        { bg: "#f0fdf9", border: "#cbd5e1", color: "#065f46", pctColor: "#065f46", label: "3. รายงานผลการตรวจสอบต่ออธิการบดีแล้ว", key: "reportedPresident", totalVal: totalReported },
-        { bg: "#f7fee7", border: "#cbd5e1", color: "#3f6212", pctColor: "#3f6212", label: "4. ระหว่างสรุปปิดตรวจ", key: "closingSummary", totalVal: totalClosing },
-        { bg: "#fefce8", border: "#cbd5e1", color: "#854d0e", pctColor: "#854d0e", label: "5. ระหว่างร่างรายงาน", key: "draftingReport", totalVal: totalDrafting },
-        { bg: "#fff1f2", border: "#cbd5e1", color: "#9f1239", pctColor: "#9f1239", label: "6. ระหว่างเข้าตรวจ", key: "auditing", totalVal: totalAuditing },
-        { bg: "#f8fafc", border: "#cbd5e1", color: "#475569", pctColor: "#475569", label: "7. ยังไม่ได้ดำเนินการ", key: "unstarted", totalVal: totalUnstarted }
-      ];
-
       const bodyHTML = rowSpecs.map(r => `
         <tr style="background-color: ${r.bg};">
           <td style="padding: ${r.isTotal ? '8px 10px' : '7px 10px'}; border: 1px solid ${r.border}; font-weight: ${r.isTotal ? '800' : '700'}; font-size: ${r.isTotal ? '10.5pt' : '10pt'}; color: ${r.color}; line-height: 1.3; word-break: break-word;">${r.label}</td>
           ${yearsList.map(yr => {
             const s = statsMap[yr];
-            const val = r.isTotal ? s.totalPlanned : s[r.key].length;
+            const val = r.isTotal ? s.totalPlanned : (s[r.key] ? s[r.key].length : 0);
             const pctStr = r.isTotal ? (s.totalPlanned > 0 ? "100.0%" : "0.0%") : safePct(val, s.totalPlanned);
             return `
               <td style="padding: 7px 4px; border: 1px solid ${r.border}; text-align: center !important; vertical-align: middle !important; font-weight: 800; color: ${r.color};">${val}</td>
@@ -444,7 +467,7 @@ function generatePdfReport(options) {
     const yr = yearsList[0] || "2570";
     const stats = statsMap[yr] || {
       totalPlanned: 0,
-      completed: [], reportedPresident: [], closingSummary: [], draftingReport: [], auditing: [], unstarted: []
+      completed: [], reportedPresident: [], reportedMerged: [], closingSummary: [], draftingReport: [], auditing: [], unstarted: []
     };
 
     const headerHTML = `
@@ -459,43 +482,17 @@ function generatePdfReport(options) {
       </tr>
     `;
 
-    const bodyHTML = `
-      <tr style="background-color: #f6ecfc;">
-        <td style="padding: 8px 14px; border: 1px solid #d4b2e6; font-weight: bold; font-size: 10.5pt; color: #5e327a; line-height: 1.3;">${row1Title}</td>
-        <td style="padding: 8px 8px; border: 1px solid #d4b2e6; text-align: center !important; vertical-align: middle !important; font-weight: bold; font-size: 11pt; color: #5e327a;">${stats.totalPlanned}</td>
-        <td style="padding: 8px 8px; border: 1px solid #d4b2e6; text-align: center !important; vertical-align: middle !important; font-weight: bold; font-size: 11pt; color: #6b3e80;">${stats.totalPlanned > 0 ? "100.0%" : "0.0%"}</td>
+    const bodyHTML = rowSpecs.map(r => {
+      const val = r.isTotal ? stats.totalPlanned : (stats[r.key] ? stats[r.key].length : 0);
+      const pctStr = r.isTotal ? (stats.totalPlanned > 0 ? "100.0%" : "0.0%") : safePct(val, stats.totalPlanned);
+      return `
+      <tr style="background-color: ${r.bg};">
+        <td style="padding: ${r.isTotal ? '8px 14px' : '7px 14px'}; border: 1px solid ${r.border}; font-weight: bold; font-size: 10.5pt; color: ${r.color}; line-height: 1.3;">${r.label}</td>
+        <td style="padding: ${r.isTotal ? '8px 8px' : '7px 8px'}; border: 1px solid ${r.border}; text-align: center !important; vertical-align: middle !important; font-weight: bold; font-size: 11pt; color: ${r.color};">${val}</td>
+        <td style="padding: ${r.isTotal ? '8px 8px' : '7px 8px'}; border: 1px solid ${r.border}; text-align: center !important; vertical-align: middle !important; font-weight: bold; font-size: 11pt; color: ${r.pctColor};">${pctStr}</td>
       </tr>
-      <tr style="background-color: #f0fdf4;">
-        <td style="padding: 7px 14px; border: 1px solid #cbd5e1; font-weight: bold; color: #166534; line-height: 1.3; font-size: 10.5pt;">2. ดำเนินการเสร็จสมบูรณ์ (ชี้แจงผลการดำเนินงานตามข้อเสนอแนะแล้ว)</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #166534; font-size: 11pt;">${stats.completed.length}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #166534; font-size: 11pt;">${safePct(stats.completed.length, stats.totalPlanned)}</td>
-      </tr>
-      <tr style="background-color: #f0fdf9;">
-        <td style="padding: 7px 14px; border: 1px solid #cbd5e1; font-weight: bold; color: #065f46; line-height: 1.3; font-size: 10.5pt;">3. รายงานผลการตรวจสอบต่ออธิการบดีแล้ว</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #065f46; font-size: 11pt;">${stats.reportedPresident.length}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #065f46; font-size: 11pt;">${safePct(stats.reportedPresident.length, stats.totalPlanned)}</td>
-      </tr>
-      <tr style="background-color: #f7fee7;">
-        <td style="padding: 7px 14px; border: 1px solid #cbd5e1; font-weight: bold; color: #3f6212; line-height: 1.3; font-size: 10.5pt;">4. ระหว่างสรุปปิดตรวจ</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #3f6212; font-size: 11pt;">${stats.closingSummary.length}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #3f6212; font-size: 11pt;">${safePct(stats.closingSummary.length, stats.totalPlanned)}</td>
-      </tr>
-      <tr style="background-color: #fefce8;">
-        <td style="padding: 7px 14px; border: 1px solid #cbd5e1; font-weight: bold; color: #854d0e; line-height: 1.3; font-size: 10.5pt;">5. ระหว่างร่างรายงาน</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #854d0e; font-size: 11pt;">${stats.draftingReport.length}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #854d0e; font-size: 11pt;">${safePct(stats.draftingReport.length, stats.totalPlanned)}</td>
-      </tr>
-      <tr style="background-color: #fff1f2;">
-        <td style="padding: 7px 14px; border: 1px solid #cbd5e1; font-weight: bold; color: #9f1239; line-height: 1.3; font-size: 10.5pt;">6. ระหว่างเข้าตรวจ</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #9f1239; font-size: 11pt;">${stats.auditing.length}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #9f1239; font-size: 11pt;">${safePct(stats.auditing.length, stats.totalPlanned)}</td>
-      </tr>
-      <tr style="background-color: #f8fafc;">
-        <td style="padding: 7px 14px; border: 1px solid #cbd5e1; font-weight: bold; color: #475569; line-height: 1.3; font-size: 10.5pt;">7. ยังไม่ได้ดำเนินการ</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #475569; font-size: 11pt;">${stats.unstarted.length}</td>
-        <td style="padding: 7px 8px; border: 1px solid #cbd5e1; text-align: center !important; vertical-align: middle !important; font-weight: bold; color: #475569; font-size: 11pt;">${safePct(stats.unstarted.length, stats.totalPlanned)}</td>
-      </tr>
-    `;
+      `;
+    }).join('');
 
     return { headerHTML, bodyHTML };
   };
@@ -534,53 +531,94 @@ function generatePdfReport(options) {
   const buildSection2Pages = (yr, stats) => {
     const yrPct = (count) => (stats.totalPlanned > 0 ? ((count / stats.totalPlanned) * 100).toFixed(1) : "0.0") + "%";
 
-    const allCategories = [
-      {
-        num: 2,
-        title: `2. ดำเนินการเสร็จสมบูรณ์ (ชี้แจงผลการดำเนินงานตามข้อเสนอแนะแล้ว) (${stats.completed.length} ส่วนงาน - ${yrPct(stats.completed.length)})`,
-        headerBg: "#86E3CE",
-        headerColor: "#0E5C4B",
-        bodyBg: "#EFFCF9",
-        borderColor: "#86E3CE",
-        items: stats.completed
-      },
-      {
-        num: 3,
-        title: `3. รายงานผลการตรวจสอบต่ออธิการบดีแล้ว (${stats.reportedPresident.length} ส่วนงาน - ${yrPct(stats.reportedPresident.length)})`,
-        headerBg: "#A7F3D0",
-        headerColor: "#065F46",
-        bodyBg: "#F0FDF4",
-        borderColor: "#6EE7B7",
-        items: stats.reportedPresident
-      },
-      {
-        num: 4,
-        title: `4. ระหว่างสรุปปิดตรวจ (${stats.closingSummary.length} ส่วนงาน - ${yrPct(stats.closingSummary.length)})`,
-        headerBg: "#D0E6A5",
-        headerColor: "#3D5A14",
-        bodyBg: "#F6FBF0",
-        borderColor: "#D0E6A5",
-        items: stats.closingSummary
-      },
-      {
-        num: 5,
-        title: `5. ระหว่างร่างรายงาน (${stats.draftingReport.length} ส่วนงาน - ${yrPct(stats.draftingReport.length)})`,
-        headerBg: "#FFDD94",
-        headerColor: "#7A5200",
-        bodyBg: "#FFF9EC",
-        borderColor: "#FFDD94",
-        items: stats.draftingReport
-      },
-      {
-        num: 6,
-        title: `6. ระหว่างเข้าตรวจ (${stats.auditing.length} ส่วนงาน - ${yrPct(stats.auditing.length)})`,
-        headerBg: "#FA897B",
-        headerColor: "#9A2C1E",
-        bodyBg: "#FFF0EE",
-        borderColor: "#FA897B",
-        items: stats.auditing
-      }
-    ];
+    const mergedItems = stats.reportedMerged || [...(stats.completed || []), ...(stats.reportedPresident || [])];
+
+    const allCategories = mergeReportedStatus
+      ? [
+          {
+            num: 2,
+            title: `2. รายงานผลการตรวจสอบแล้ว (${mergedItems.length} ส่วนงาน - ${yrPct(mergedItems.length)})`,
+            headerBg: "#86E3CE",
+            headerColor: "#0E5C4B",
+            bodyBg: "#EFFCF9",
+            borderColor: "#86E3CE",
+            items: mergedItems
+          },
+          {
+            num: 3,
+            title: `3. ระหว่างสรุปปิดตรวจ (${stats.closingSummary.length} ส่วนงาน - ${yrPct(stats.closingSummary.length)})`,
+            headerBg: "#D0E6A5",
+            headerColor: "#3D5A14",
+            bodyBg: "#F6FBF0",
+            borderColor: "#D0E6A5",
+            items: stats.closingSummary
+          },
+          {
+            num: 4,
+            title: `4. ระหว่างร่างรายงาน (${stats.draftingReport.length} ส่วนงาน - ${yrPct(stats.draftingReport.length)})`,
+            headerBg: "#FFDD94",
+            headerColor: "#7A5200",
+            bodyBg: "#FFF9EC",
+            borderColor: "#FFDD94",
+            items: stats.draftingReport
+          },
+          {
+            num: 5,
+            title: `5. ระหว่างเข้าตรวจ (${stats.auditing.length} ส่วนงาน - ${yrPct(stats.auditing.length)})`,
+            headerBg: "#FA897B",
+            headerColor: "#9A2C1E",
+            bodyBg: "#FFF0EE",
+            borderColor: "#FA897B",
+            items: stats.auditing
+          }
+        ]
+      : [
+          {
+            num: 2,
+            title: `2. ดำเนินการเสร็จสมบูรณ์ (ชี้แจงผลการดำเนินงานตามข้อเสนอแนะแล้ว) (${stats.completed.length} ส่วนงาน - ${yrPct(stats.completed.length)})`,
+            headerBg: "#86E3CE",
+            headerColor: "#0E5C4B",
+            bodyBg: "#EFFCF9",
+            borderColor: "#86E3CE",
+            items: stats.completed
+          },
+          {
+            num: 3,
+            title: `3. รายงานผลการตรวจสอบต่ออธิการบดีแล้ว (${stats.reportedPresident.length} ส่วนงาน - ${yrPct(stats.reportedPresident.length)})`,
+            headerBg: "#A7F3D0",
+            headerColor: "#065F46",
+            bodyBg: "#F0FDF4",
+            borderColor: "#6EE7B7",
+            items: stats.reportedPresident
+          },
+          {
+            num: 4,
+            title: `4. ระหว่างสรุปปิดตรวจ (${stats.closingSummary.length} ส่วนงาน - ${yrPct(stats.closingSummary.length)})`,
+            headerBg: "#D0E6A5",
+            headerColor: "#3D5A14",
+            bodyBg: "#F6FBF0",
+            borderColor: "#D0E6A5",
+            items: stats.closingSummary
+          },
+          {
+            num: 5,
+            title: `5. ระหว่างร่างรายงาน (${stats.draftingReport.length} ส่วนงาน - ${yrPct(stats.draftingReport.length)})`,
+            headerBg: "#FFDD94",
+            headerColor: "#7A5200",
+            bodyBg: "#FFF9EC",
+            borderColor: "#FFDD94",
+            items: stats.draftingReport
+          },
+          {
+            num: 6,
+            title: `6. ระหว่างเข้าตรวจ (${stats.auditing.length} ส่วนงาน - ${yrPct(stats.auditing.length)})`,
+            headerBg: "#FA897B",
+            headerColor: "#9A2C1E",
+            bodyBg: "#FFF0EE",
+            borderColor: "#FA897B",
+            items: stats.auditing
+          }
+        ];
 
     const renderCardHTML = (cat, items, isContinuation = false) => {
       const cardTitle = isContinuation ? `${cat.title} (ต่อ)` : cat.title;

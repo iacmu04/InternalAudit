@@ -126,6 +126,7 @@ const app = createApp({
       projectRemarks: {},
       pdfProjectList: [],
       includeStatusDetails: true,
+      mergeReportedStatus: false,
       orientation: "landscape"
     });
 
@@ -1306,6 +1307,7 @@ const app = createApp({
     const exportPdfReportAction = () => {
       pdfExportForm.ctsMeetingNumber = (selectedCtsCycle.value && selectedCtsCycle.value !== "ALL") ? selectedCtsCycle.value : "";
       pdfExportForm.includeStatusDetails = true;
+      pdfExportForm.mergeReportedStatus = false;
 
       const schemaYears = (parsedMasterListsSchema.value && parsedMasterListsSchema.value.years && parsedMasterListsSchema.value.years.length > 0)
         ? [...parsedMasterListsSchema.value.years].sort((a, b) => a.localeCompare(b))
@@ -1447,6 +1449,7 @@ const app = createApp({
         projectSummarySubtitle: (pdfExportForm.projectSummarySubtitle || "").trim(),
         projectRemarks: { ...(pdfExportForm.projectRemarks || {}) },
         includeStatusDetails: pdfExportForm.includeStatusDetails,
+        mergeReportedStatus: !!pdfExportForm.mergeReportedStatus,
         orientation: pdfExportForm.orientation || "landscape",
         totalPlannedUnitsCount: totalPlannedUnitsCount.value,
         completedUnitsCount: completedUnitsCount.value,
